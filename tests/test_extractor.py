@@ -47,16 +47,40 @@ class TestCrawler(unittest.TestCase):
         self.assertEqual(item.value, "test@example.com")
         self.assertEqual(item.source_url, "https://example.com/contact")
     
-    @patch('requests.head')
-    def test_get_final_url(self, mock_head):
+    def test_get_final_url(self):
         """Test final URL resolution."""
-        mock_response = Mock()
-        mock_response.url = "https://example.com/final"
-        mock_head.return_value = mock_response
-        
-        crawler = Crawler("https://example.com")
+        session = Mock()
+        session.head.return_value = Mock(url="https://example.com/final")
+
+        crawler = Crawler("https://example.com", session=session)
         final_url = crawler._get_final_url("https://example.com")
         self.assertEqual(final_url, "https://example.com/final")
+
+    @patch('requests.get')
+    @patch('requests.head')
+    def test_every_request_goes_through_the_injected_session(self, module_head, module_get):
+        """A caller restricting destinations sees every request, none bypasses it."""
+        session = Mock()
+        session.head.return_value = Mock(url="https://example.com/")
+        session.get.return_value = Mock(status_code=200, text="<html><body></body></html>")
+
+        crawler = Crawler("https://example.com", session=session)
+        crawler.fetch()
+        crawler._process_page("https://example.com/")
+
+        session.head.assert_called()
+        session.get.assert_called()
+        module_head.assert_not_called()
+        module_get.assert_not_called()
+
+    def test_a_failed_first_fetch_raises(self):
+        """An unreachable site is an error, never a crawl of nothing."""
+        session = Mock()
+        session.head.side_effect = ConnectionError("unreachable")
+
+        crawler = Crawler("https://example.com", session=session)
+        with self.assertRaises(RuntimeError):
+            crawler.fetch()
     
     def test_is_same_domain(self):
         """Test domain comparison."""
