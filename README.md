@@ -162,6 +162,19 @@ phone_item = TrackingItem(
 
 ---
 
+### Restricting destinations (untrusted URLs)
+
+`Crawler` takes an optional `requests.Session` (default: a new one). Pass a session
+that only connects to allowed addresses (for example public ones only, checked at
+connect time) when the URL comes from a user:
+
+```python
+session = make_restricted_session()  # yours
+crawler = Crawler("https://example.com", session=session)
+```
+
+Every request (the first redirect check and every crawled page) goes through it. A first request that fails raises `RuntimeError` from `fetch()` instead of crawling nothing.
+
 ## Dependencies
 
 * Python 3.6+
